@@ -73,9 +73,43 @@ When `DEBUG=True`, the URL configuration exposes mock `/judge`, `/query`, and
 `/query/report` endpoints from `tests/views.py`. These are test stubs, not a compiler
 or sandbox, and must not be used as a production judge.
 
+## Local development with Docker Compose
+
+A development-only Compose configuration is provided at the repository root in
+`docker-compose.yml`. It starts MySQL 5.7, Redis 6, the Django web process, and a
+Django Q worker. It publishes the web application on port 8080 and keeps database,
+Redis, and application data in named Docker volumes.
+
+From the repository root, run:
+
+```sh
+docker compose config
+docker compose up --build
+```
+
+On the first run, the image build may take some time because the project uses legacy
+Node.js 8 and Python 3.7 dependencies. In a second terminal, initialize the database
+and create an administrator:
+
+```sh
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py createsuperuser
+```
+
+Then open http://localhost:8080.
+
+To stop the services, press Ctrl+C and run `docker compose down`. To also erase the
+database, Redis data, and uploaded/application data, run
+`docker compose down -v`; this is destructive.
+
+This Compose setup is for local development only: it enables `DEBUG=True`, uses
+development credentials, and does not include a real judge daemon or production Nginx
+configuration. The DEBUG-only mock judge endpoints do not compile or sandbox code.
+Do not expose this setup to the public internet.
+
 ## Deployment work still required
 
-- [ ] Define and test a supported local development setup.
+- [x] Add a Docker Compose local development setup (image build and runtime validation pending).
 - [ ] Identify and pin a compatible judge-server implementation/version.
 - [ ] Add a production process model for the Django web process and Django Q workers.
 - [ ] Add database, Redis, storage, and reverse-proxy orchestration with persistent data.
