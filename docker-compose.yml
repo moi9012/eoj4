@@ -1,0 +1,92 @@
+services:
+  mysql:
+    image: mysql:5.7
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: eoj
+      MYSQL_USER: eoj
+      MYSQL_PASSWORD: eoj_dev_password
+      MYSQL_ROOT_PASSWORD: root_dev_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot_dev_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:6-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python manage.py runserver 0.0.0.0:80
+    environment: &app-environment
+      USE_ENV: "1"
+      DEBUG: "True"
+      SECRET_KEY: "local-development-only-change-me"
+      ALLOWED_HOSTS: "localhost;127.0.0.1"
+      DATABASE_HOST: mysql
+      DATABASE_PORT: "3306"
+      DATABASE_NAME: eoj
+      DATABASE_USER: eoj
+      DATABASE_PASSWD: eoj_dev_password
+      REDIS_HOST: redis:6379
+      CLUSTER_WORKER: "2"
+    ports:
+      - "8080:80"
+    volumes:
+      - repo_data:/eoj3/repo
+      - testdata_data:/eoj3/testdata
+      - media_data:/eoj3/media
+      - upload_data:/eoj3/upload
+      - generate_data:/eoj3/generate
+      - logs_data:/eoj3/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python manage.py qcluster
+    environment: *app-environment
+    volumes:
+      - repo_data:/eoj3/repo
+      - testdata_data:/eoj3/testdata
+      - media_data:/eoj3/media
+      - upload_data:/eoj3/upload
+      - generate_data:/eoj3/generate
+      - logs_data:/eoj3/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+  repo_data:
+  testdata_data:
+  media_data:
+  upload_data:
+  generate_data:
+  logs_data:
