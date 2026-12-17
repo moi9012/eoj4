@@ -11,7 +11,7 @@ RUN yarn install --frozen-lockfile
 COPY ./static/ ./
 RUN yarn build
 
-FROM python:3.7 as base
+FROM python:3.7.17-bullseye as base
 
 RUN apt update && apt install -y openjdk-11-jre-headless && apt clean
 
